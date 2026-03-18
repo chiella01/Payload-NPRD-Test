@@ -1,0 +1,63 @@
+# Run from repo root: docker compose -f scripts/docker-compose.yml up --build
+# Copy scripts/.env.example to scripts/.env and set PAYLOAD_SECRET first.
+services:
+  migrate:
+    build:
+      context: ..
+      dockerfile: scripts/backend-migrate.Dockerfile
+    env_file:
+      - .env
+    environment:
+      DATABASE_URI: ${DATABASE_URI}
+      PAYLOAD_SECRET: ${PAYLOAD_SECRET}
+    volumes:
+      - ../backend/src/migrations:/app/src/migrations
+    networks:
+      - app
+    profiles:
+      - tools
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      DATABASE_URI: ${DATABASE_URI}
+      PAYLOAD_SECRET: ${PAYLOAD_SECRET}
+      PAYLOAD_URL: ${PAYLOAD_URL:-http://localhost:3001}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+    ports:
+      - "3001:3001"
+    volumes:
+      - backend_media:/app/media
+      - ../backend/src/migrations:/app/src/migrations
+    user: "0"
+    command: ["sh", "-c", "mkdir -p /app/media && chown 1001:1001 /app/media && exec su -s /bin/sh nextjs -c 'node server.js'"]
+    networks:
+      - app
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: scripts/frontend.Dockerfile
+      args:
+        NEXT_PUBLIC_PAYLOAD_URL: ${NEXT_PUBLIC_PAYLOAD_URL:-http://localhost:3001}
+    environment:
+      # Internal Docker network URL for server-side rendering (getServerSideProps).
+      # Must use the Docker service name "backend", NOT localhost, at runtime.
+      PAYLOAD_INTERNAL_URL: http://backend:3001
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+    networks:
+      - app
+
+volumes:
+  backend_media:
+
+networks:
+  app:
+    driver: bridge

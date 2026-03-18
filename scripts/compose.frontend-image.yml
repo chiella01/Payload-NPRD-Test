@@ -1,0 +1,10 @@
+# Use pre-built frontend image (built by scripts/build-frontend-with-backend.sh).
+# Run: ./scripts/compose.sh -f scripts/compose.frontend-image.yml up -d
+services:
+  frontend:
+    image: payload-frontend
+    build: ~
+    environment:
+      # Internal Docker network URL for server-side rendering (getServerSideProps).
+      # Must use service name "backend", NOT localhost, at runtime.
+      PAYLOAD_INTERNAL_URL: http://backend:3001
